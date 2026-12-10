@@ -426,6 +426,66 @@ def _log_upstream_error(error: urllib.error.HTTPError) -> None:
     )
 
 
+def handle_interpret_request(content_type: str, length: int, raw: bytes) -> tuple[int, dict]:
+    """Validate a JSON interpretation request and return its HTTP status and body."""
+    if "application/json" not in content_type.lower():
+        return HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {
+            "error": "INVALID_CONTENT_TYPE",
+            "message": "Send the feeling as application/json.",
+            "retryable": False,
+        }
+
+    if length <= 0:
+        return HTTPStatus.BAD_REQUEST, {
+            "error": "EMPTY_REQUEST",
+            "message": "A desired feeling is required.",
+            "retryable": False,
+        }
+
+    if length > MAX_REQUEST_BYTES:
+        return HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {
+            "error": "REQUEST_TOO_LARGE",
+            "message": "That request is too large.",
+            "retryable": False,
+        }
+
+    try:
+        body = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return HTTPStatus.BAD_REQUEST, {
+            "error": "INVALID_JSON",
+            "message": "The interpretation request was not valid JSON.",
+            "retryable": False,
+        }
+
+    if not isinstance(body, dict):
+        return HTTPStatus.BAD_REQUEST, {
+            "error": "INVALID_REQUEST",
+            "message": "The interpretation request must be a JSON object.",
+            "retryable": False,
+        }
+
+    description = body.get("description")
+    if not isinstance(description, str) or not description.strip():
+        return HTTPStatus.BAD_REQUEST, {
+            "error": "INVALID_FEELING",
+            "message": "Describe the desired feeling before transforming.",
+            "retryable": False,
+        }
+
+    description = " ".join(description.split())
+    if len(description) > MAX_DESCRIPTION_LENGTH:
+        return HTTPStatus.BAD_REQUEST, {
+            "error": "FEELING_TOO_LONG",
+            "message": f"Keep the feeling under {MAX_DESCRIPTION_LENGTH} characters.",
+            "retryable": False,
+        }
+
+    result = call_gateway(description)
+    status = result.pop("status", HTTPStatus.OK)
+    return status, result
+
+
 class EssenceHandler(SimpleHTTPRequestHandler):
     server_version = "EssenceLocal/1.0"
 
@@ -481,95 +541,13 @@ class EssenceHandler(SimpleHTTPRequestHandler):
             return
 
         content_type = self.headers.get("Content-Type", "")
-        if "application/json" not in content_type.lower():
-            self.send_json(
-                HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
-                {
-                    "error": "INVALID_CONTENT_TYPE",
-                    "message": "Send the feeling as application/json.",
-                    "retryable": False,
-                },
-            )
-            return
-
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             length = 0
 
-        if length <= 0:
-            self.send_json(
-                HTTPStatus.BAD_REQUEST,
-                {
-                    "error": "EMPTY_REQUEST",
-                    "message": "A desired feeling is required.",
-                    "retryable": False,
-                },
-            )
-            return
-
-        if length > MAX_REQUEST_BYTES:
-            self.send_json(
-                HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
-                {
-                    "error": "REQUEST_TOO_LARGE",
-                    "message": "That request is too large.",
-                    "retryable": False,
-                },
-            )
-            return
-
-        try:
-            raw = self.rfile.read(length)
-            body = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            self.send_json(
-                HTTPStatus.BAD_REQUEST,
-                {
-                    "error": "INVALID_JSON",
-                    "message": "The interpretation request was not valid JSON.",
-                    "retryable": False,
-                },
-            )
-            return
-
-        if not isinstance(body, dict):
-            self.send_json(
-                HTTPStatus.BAD_REQUEST,
-                {
-                    "error": "INVALID_REQUEST",
-                    "message": "The interpretation request must be a JSON object.",
-                    "retryable": False,
-                },
-            )
-            return
-
-        description = body.get("description")
-        if not isinstance(description, str) or not description.strip():
-            self.send_json(
-                HTTPStatus.BAD_REQUEST,
-                {
-                    "error": "INVALID_FEELING",
-                    "message": "Describe the desired feeling before transforming.",
-                    "retryable": False,
-                },
-            )
-            return
-
-        description = " ".join(description.split())
-        if len(description) > MAX_DESCRIPTION_LENGTH:
-            self.send_json(
-                HTTPStatus.BAD_REQUEST,
-                {
-                    "error": "FEELING_TOO_LONG",
-                    "message": f"Keep the feeling under {MAX_DESCRIPTION_LENGTH} characters.",
-                    "retryable": False,
-                },
-            )
-            return
-
-        result = call_gateway(description)
-        status = result.pop("status", HTTPStatus.OK)
+        raw = self.rfile.read(length) if 0 < length <= MAX_REQUEST_BYTES else b""
+        status, result = handle_interpret_request(content_type, length, raw)
         self.send_json(status, result)
 
     def is_allowed_static(self, path: str) -> bool:
