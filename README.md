@@ -38,9 +38,10 @@ Without credentials the studio remains usable with manual treatments. **Auto mod
 1. The user writes a desired feeling and keeps **Auto** selected.
 2. The frontend posts the text to `POST /api/interpret` on the local server.
 3. The server calls Vercel AI Gateway's Decisions endpoint with the `typesafe-ai/jev` decision model and a typed `choice` question over the seven treatment ids.
-4. The server validates the answer type, selected treatment, confidence and probabilities.
-5. Only a valid response is returned to the browser. The browser applies the matching Canvas treatment to the original image.
-6. The original source canvas is preserved for the before/after comparison and download.
+4. The server validates the answer type, selected treatment, confidence and complete probability distribution.
+5. At 75% confidence or higher, the browser automatically applies Jev's selection. Below 75%, it shows the two highest-probability treatments and waits for a manual choice.
+6. The browser applies the chosen Canvas treatment to the original image.
+7. The original source canvas is preserved for the before/after comparison and download.
 
 Gateway endpoint: `https://ai-gateway.vercel.sh/v1/decisions`
 

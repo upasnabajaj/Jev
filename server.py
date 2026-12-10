@@ -352,6 +352,8 @@ def validate_jev_response(payload: object) -> dict:
             probability = entry.get("probability")
             if not isinstance(value, str) or value not in TREATMENT_IDS:
                 return invalid_response("Jev returned a probability for an unknown treatment.")
+            if value in normalized_probabilities:
+                return invalid_response("Jev returned a duplicate treatment probability.")
             if isinstance(probability, bool) or not isinstance(probability, (int, float)):
                 return invalid_response("Jev returned a non-numeric probability.")
             probability = float(probability)
@@ -361,6 +363,9 @@ def validate_jev_response(payload: object) -> dict:
 
         if choice not in normalized_probabilities:
             return invalid_response("Jev's probability distribution omitted the selected treatment.")
+
+        if len(normalized_probabilities) != len(TREATMENT_IDS):
+            return invalid_response("Jev's probability distribution did not include all treatments.")
 
         total = sum(normalized_probabilities.values())
         if abs(total - 1.0) > 0.05:

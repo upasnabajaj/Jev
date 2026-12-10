@@ -8,6 +8,7 @@ import {
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MIN_DESCRIPTION_LENGTH = 3;
+const AUTO_APPLY_CONFIDENCE = 0.75;
 const SAMPLE_IMAGE = "assets/mountain-lake.jpg";
 const JEV_MODEL = "typesafe-ai/jev";
 const AUTO_NOTE = "Auto mode uses Jev to interpret the feeling. Choose a treatment manually to edit without a Jev connection.";
@@ -52,6 +53,9 @@ const els = {
   fieldWrap: document.querySelector(".field-wrap"),
   surpriseButton: document.getElementById("surpriseButton"),
   treatmentOptions: document.getElementById("treatmentOptions"),
+  decisionSuggestions: document.getElementById("decisionSuggestions"),
+  decisionSuggestionsCopy: document.getElementById("decisionSuggestionsCopy"),
+  decisionSuggestionOptions: document.getElementById("decisionSuggestionOptions"),
   treatmentSheet: document.getElementById("treatmentSheet"),
   interpretationNote: document.getElementById("interpretationNote"),
   transformButton: document.getElementById("transformButton"),
@@ -72,6 +76,7 @@ const state = {
   selectedTreatment: "auto",
   appliedTreatment: null,
   interpretation: null,
+  awaitingSuggestion: false,
   isProcessing: false,
   isDragging: false,
   dragDepth: 0,
@@ -79,7 +84,9 @@ const state = {
     checked: false,
     reachable: false,
     configured: false,
-    model: null
+    model: null,
+    healthCheckPromise: null,
+    retryTimer: null
   },
   toastTimer: null,
   compareGeneration: 0
@@ -208,6 +215,8 @@ async function hydrateTreatmentPreviews() {
 
 function selectTreatment(id, { scroll = false } = {}) {
   if (id !== "auto" && !getTreatment(id)) return;
+  state.awaitingSuggestion = false;
+  clearDecisionSuggestions();
   state.selectedTreatment = id;
   applySelectionUI();
   clearFeelingError();
@@ -255,7 +264,9 @@ function applySelectionUI() {
 
 function updateTransformCopy() {
   if (state.selectedTreatment === "auto") {
-    els.transformSub.textContent = state.engine.configured
+    els.transformSub.textContent = state.awaitingSuggestion
+      ? "Choose a suggestion or select a treatment"
+      : state.engine.configured
       ? `${JEV_MODEL} via Vercel AI Gateway`
       : "Jev required — or choose manually";
   } else {
@@ -273,29 +284,47 @@ function defaultAutoNote() {
    -------------------------------------------------------------------------- */
 
 async function checkEngine() {
+  if (state.engine.healthCheckPromise) return state.engine.healthCheckPromise;
+
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 3500);
 
-  try {
-    const response = await fetch("/api/health", {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-      signal: controller.signal
-    });
-    if (!response.ok) throw new Error("Health check failed.");
-    const data = await response.json();
-    state.engine.checked = true;
-    state.engine.reachable = true;
-    state.engine.configured = Boolean(data?.jev?.configured);
-    state.engine.model = data?.jev?.model || null;
-  } catch {
-    state.engine.checked = true;
-    state.engine.reachable = false;
-    state.engine.configured = false;
-  } finally {
-    window.clearTimeout(timeout);
-    updateEngineUI();
-  }
+  const check = (async () => {
+    try {
+      const response = await fetch("/api/health", {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error("Health check failed.");
+      const data = await response.json();
+      if (data?.ok !== true || !data?.jev) throw new Error("Health response was invalid.");
+      state.engine.checked = true;
+      state.engine.reachable = true;
+      state.engine.configured = Boolean(data.jev.configured);
+      state.engine.model = data.jev.model || null;
+    } catch {
+      state.engine.checked = true;
+      state.engine.reachable = false;
+      state.engine.configured = false;
+    } finally {
+      window.clearTimeout(timeout);
+      state.engine.healthCheckPromise = null;
+      updateEngineUI();
+      if (!state.engine.reachable || !state.engine.configured) {
+        window.clearTimeout(state.engine.retryTimer);
+        state.engine.retryTimer = window.setTimeout(() => {
+          state.engine.retryTimer = null;
+          checkEngine();
+        }, 8000);
+      } else {
+        window.clearTimeout(state.engine.retryTimer);
+        state.engine.retryTimer = null;
+      }
+    }
+  })();
+  state.engine.healthCheckPromise = check;
+  return check;
 }
 
 function updateEngineUI() {
@@ -335,6 +364,12 @@ function updateEngineUI() {
    -------------------------------------------------------------------------- */
 
 function bindEvents() {
+  window.addEventListener("online", checkEngine);
+  window.addEventListener("focus", checkEngine);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkEngine();
+  });
+
   els.chooseImageButton.addEventListener("click", openFilePicker);
   els.dropHint.addEventListener("click", openFilePicker);
   els.sampleButton.addEventListener("click", loadSample);
@@ -393,6 +428,9 @@ function bindEvents() {
   els.feelingInput.addEventListener("input", () => {
     updateCharacterCount();
     clearFeelingError();
+    state.awaitingSuggestion = false;
+    clearDecisionSuggestions();
+    updateTransformCopy();
   });
 
   els.feelingInput.addEventListener("keydown", (event) => {
@@ -427,6 +465,15 @@ function bindEvents() {
   els.compareRange.addEventListener("input", () => {
     setComparePosition(Number(els.compareRange.value), false);
   });
+  els.compareRange.addEventListener("pointerdown", () => {
+    els.compare.classList.add("is-dragging");
+  });
+  window.addEventListener("pointerup", () => {
+    els.compare.classList.remove("is-dragging");
+  });
+  window.addEventListener("pointercancel", () => {
+    els.compare.classList.remove("is-dragging");
+  });
 
   window.addEventListener("resize", () => fitCompare());
   if ("ResizeObserver" in window) {
@@ -445,6 +492,9 @@ function openFilePicker() {
 
 function setFeeling(value) {
   els.feelingInput.value = value;
+  state.awaitingSuggestion = false;
+  clearDecisionSuggestions();
+  updateTransformCopy();
   updateCharacterCount();
   clearFeelingError();
   els.feelingInput.focus();
@@ -539,6 +589,8 @@ async function loadImage(src, meta) {
     state.imageMeta = meta;
     state.appliedTreatment = null;
     state.interpretation = null;
+    state.awaitingSuggestion = false;
+    clearDecisionSuggestions();
     state.compareGeneration += 1;
 
     els.beforeImage.src = src;
@@ -716,6 +768,15 @@ async function transformPhoto() {
 
   const manualTreatment = state.selectedTreatment === "auto" ? null : getTreatment(state.selectedTreatment);
 
+  if (!manualTreatment && state.awaitingSuggestion) {
+    showToast("Choose one of Jev's suggestions or select a treatment before applying.");
+    return;
+  }
+
+  if (!manualTreatment && !state.engine.configured) {
+    await checkEngine();
+  }
+
   if (!manualTreatment && !state.engine.configured) {
     const error = createTransformError(
       "Jev is not configured. Add AI_GATEWAY_API_KEY to .env and restart the local server, or choose a treatment manually.",
@@ -753,6 +814,31 @@ async function transformPhoto() {
       interpretation = await requestJevInterpretation(description);
     }
 
+    if (interpretation.source === "jev" && getDecisionConfidence(interpretation) < AUTO_APPLY_CONFIDENCE) {
+      const suggestions = rankDecisionSuggestions(interpretation.probabilities);
+      if (suggestions.length < 2) {
+        throw createTransformError(
+          "Jev returned too few probabilities to show two suggestions. No edits were applied.",
+          "JEV_INVALID_RESPONSE",
+          true
+        );
+      }
+      state.interpretation = interpretation;
+      state.awaitingSuggestion = true;
+      renderDecisionSuggestions(suggestions, getDecisionConfidence(interpretation));
+      setInterpretationNote(
+        "Jev is not yet confident enough to apply a grade. Choose one of its top two suggestions, or correct it manually.",
+        "active"
+      );
+      updateTransformCopy();
+      els.stageStatus.textContent = state.appliedTreatment ? "Developed" : "Choose a grade";
+      els.consoleCode.textContent = "ES-03";
+      showToast("Jev is unsure. Choose a suggested grade; no treatment was applied.");
+      return;
+    }
+
+    state.awaitingSuggestion = false;
+    clearDecisionSuggestions();
     const treatment = getTreatment(interpretation.treatmentId);
     if (!treatment) {
       throw createTransformError(
@@ -803,6 +889,7 @@ async function requestJevInterpretation(description) {
       body: JSON.stringify({ description })
     });
   } catch {
+    await checkEngine();
     throw createTransformError(
       "Could not reach the local interpretation server. Confirm server.py is running, then retry.",
       "JEV_NETWORK_ERROR",
@@ -849,16 +936,100 @@ async function requestJevInterpretation(description) {
     }
   }
 
+  const probabilities = payload?.probabilities;
+  if (probabilities !== undefined && (
+    probabilities === null ||
+    typeof probabilities !== "object" ||
+    Array.isArray(probabilities) ||
+    Object.entries(probabilities).some(([id, probability]) =>
+      !getTreatment(id) ||
+      typeof probability !== "number" ||
+      !Number.isFinite(probability) ||
+      probability < 0 ||
+      probability > 1
+    )
+  )) {
+    throw createTransformError(
+      "Jev returned an invalid probability distribution. No edits were applied.",
+      "JEV_INVALID_RESPONSE",
+      true
+    );
+  }
+
+  const selectedProbability = payload?.selectedProbability;
+  if (selectedProbability !== null && selectedProbability !== undefined && (
+    typeof selectedProbability !== "number" ||
+    !Number.isFinite(selectedProbability) ||
+    selectedProbability < 0 ||
+    selectedProbability > 1
+  )) {
+    throw createTransformError(
+      "Jev returned an invalid selected probability. No edits were applied.",
+      "JEV_INVALID_RESPONSE",
+      true
+    );
+  }
+
   return {
     treatmentId: treatment.id,
     source: "jev",
     confidence: typeof confidence === "number" ? confidence : null,
-    selectedProbability: typeof payload?.selectedProbability === "number"
-      ? payload.selectedProbability
+    selectedProbability: typeof selectedProbability === "number"
+      ? selectedProbability
       : null,
+    probabilities: probabilities || null,
     model: typeof payload?.model === "string" ? payload.model : JEV_MODEL,
     generationId: typeof payload?.generationId === "string" ? payload.generationId : null
   };
+}
+
+function getDecisionConfidence(interpretation) {
+  if (typeof interpretation.confidence === "number") return interpretation.confidence;
+  if (typeof interpretation.selectedProbability === "number") return interpretation.selectedProbability;
+  return 0;
+}
+
+function rankDecisionSuggestions(probabilities) {
+  if (!probabilities) return [];
+  return Object.entries(probabilities)
+    .filter(([id, probability]) => getTreatment(id) && typeof probability === "number")
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([id, probability]) => ({ treatment: getTreatment(id), probability }));
+}
+
+function renderDecisionSuggestions(suggestions, confidence) {
+  els.decisionSuggestionOptions.replaceChildren();
+  els.decisionSuggestionsCopy.textContent = typeof confidence === "number"
+    ? `Below 75% confidence (${Math.round(confidence * 100)}%). Choose a likely grade to continue.`
+    : "Confidence unavailable. Choose one of Jev's most likely grades to continue.";
+
+  for (const { treatment, probability } of suggestions) {
+    const button = document.createElement("button");
+    button.className = "decision-suggestion";
+    button.type = "button";
+    button.innerHTML = `
+      <span class="decision-suggestion-name">${treatment.name}</span>
+      <span class="decision-suggestion-probability">${Math.round(probability * 100)}%</span>
+    `;
+    button.setAttribute("aria-label", `Select ${treatment.name}, Jev probability ${Math.round(probability * 100)} percent`);
+    button.addEventListener("click", () => {
+      selectTreatment(treatment.id);
+      setInterpretationNote(
+        `${treatment.name} selected from Jev's suggestions. Transform to apply it, or choose any treatment to correct the recommendation.`,
+        "active"
+      );
+      showToast(`${treatment.name} selected. Transform to apply without another Jev request.`);
+    });
+    els.decisionSuggestionOptions.append(button);
+  }
+  els.decisionSuggestions.hidden = false;
+}
+
+function clearDecisionSuggestions() {
+  els.decisionSuggestions.hidden = true;
+  els.decisionSuggestionsCopy.textContent = "";
+  els.decisionSuggestionOptions.replaceChildren();
 }
 
 function updateResultUI(treatment, interpretation) {
@@ -950,6 +1121,7 @@ function tryAnotherFeeling() {
 
   state.appliedTreatment = null;
   state.interpretation = null;
+  state.awaitingSuggestion = false;
   showPhotoOnly();
   els.afterCanvas.width = 0;
   els.afterCanvas.height = 0;
@@ -978,6 +1150,7 @@ function resetStudio() {
   state.imageMeta = null;
   state.appliedTreatment = null;
   state.interpretation = null;
+  state.awaitingSuggestion = false;
   state.selectedTreatment = "auto";
   state.compareGeneration += 1;
 
@@ -996,6 +1169,7 @@ function resetStudio() {
   els.anotherButton.disabled = true;
   els.resetButton.disabled = true;
   els.feelingInput.value = "";
+  clearDecisionSuggestions();
   updateCharacterCount();
   clearFeelingError();
   clearUploadError();
