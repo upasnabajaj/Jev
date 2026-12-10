@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#031716">
+  <meta name="description" content="ESSENCE is an emotion-based photo editing studio by Jev. Describe a feeling. Watch it become light, colour and grain.">
+  <script>document.documentElement.classList.add("js");</script>
+  <title>ESSENCE — An emotion studio by Jev</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#studio">Skip to studio</a>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="site-header" id="siteHeader">
+    <a class="brand" href="#top" aria-label="ESSENCE, back to top">
+      <svg class="brand-mark" viewBox="0 0 38 38" aria-hidden="true">
+        <circle cx="19" cy="19" r="17.5" fill="none" stroke="currentColor"/>
+        <path d="M19 1.5a17.5 17.5 0 0 0 0 35Z" fill="currentColor"/>
+        <circle cx="19" cy="19" r="5.25" fill="#031716"/>
+      </svg>
+      <span class="brand-name">ESSENCE</span>
+    </a>
+
+    <nav class="site-nav" aria-label="Primary navigation">
+      <a href="#studio">Studio</a>
+      <a href="#treatments">Treatments</a>
+      <a href="#ethos">Ethos</a>
+    </nav>
+
+    <div class="header-end">
+      <span class="engine-pill" id="enginePill" title="Checking the interpretation engine">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="engineLabel">Local engine</span>
+      </span>
+      <a class="header-link" href="#studio">Enter studio <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="hero-kicker" data-reveal>
+        <span>Emotion-based photo studio</span>
+        <span>By Jev</span>
+        <span>Volume 01 / 2026</span>
+      </div>
+
+      <div class="hero-main">
+        <div class="hero-title-wrap">
+          <p class="micro-label" data-reveal>01 — The premise</p>
+          <h1 class="hero-title" id="heroTitle">
+            <span class="title-line"><span>The</span></span>
+            <span class="title-line"><span>feeling</span></span>
+            <span class="title-line title-italic"><span>first.</span></span>
+          </h1>
+
+          <div class="hero-intro" data-reveal>
+            <p>Describe the mood. ESSENCE reads the emotion and translates it into <em>light, colour and grain.</em></p>
+            <a class="text-link" href="#studio">
+              <span>Enter the studio</span>
+              <span class="link-arrow" aria-hidden="true">→</span>
+            </a>
+          </div>
+        </div>
+
+        <figure class="hero-figure" data-reveal>
+          <div class="hero-image-frame">
+            <img src="assets/sample-portrait.jpg" alt="Editorial portrait study in deep teal shadow and warm light" width="1600" height="2000">
+            <span class="hero-image-wash" aria-hidden="true"></span>
+            <span class="hero-image-corner hero-image-corner--tl" aria-hidden="true"></span>
+            <span class="hero-image-corner hero-image-corner--br" aria-hidden="true"></span>
+            <div class="hero-image-note">
+              <span>Study No. 01</span>
+              <span>Unedited</span>
+            </div>
+          </div>
+          <figcaption>
+            <span>Portrait, undecided</span>
+            <span>Emulsion / 2026</span>
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="hero-foot" data-reveal>
+        <a class="hero-scroll" href="#studio">
+          <span class="hero-scroll-line" aria-hidden="true"></span>
+          <span>Begin with a photograph</span>
+        </a>
+        <p>No sliders. No technical language.<br>Just a sentence that gets to the heart of it.</p>
+        <span class="hero-edition">ESSENCE / LOCAL EDITION</span>
+      </div>
+    </section>
+
+    <section class="studio-section" id="studio" aria-labelledby="studioTitle">
+      <div class="section-heading" data-reveal>
+        <div>
+          <p class="micro-label">02 — The studio</p>
+          <h2 id="studioTitle">Describe the <em>feeling.</em></h2>
+        </div>
+        <p class="section-deck">A sentence is the only adjustment you need. Choose a treatment yourself, or let the studio read your words and find one.</p>
+      </div>
+
+      <div class="studio-layout">
+        <div class="stage" data-reveal>
+          <div class="stage-bar">
+            <div class="stage-meta">
+              <span class="stage-dot" aria-hidden="true"></span>
+              <span>Canvas / <span id="stageStatus">Empty</span></span>
+            </div>
+            <span class="stage-file" id="imageMeta">No image</span>
+          </div>
+
+          <div class="workspace" id="workspace" aria-busy="false">
+            <div class="empty-state" id="emptyState">
+              <div class="empty-graphic" aria-hidden="true">
+                <span class="empty-frame"></span>
+                <span class="empty-cross empty-cross--one"></span>
+                <span class="empty-cross empty-cross--two"></span>
+                <svg class="empty-sun" viewBox="0 0 120 120">
+                  <circle cx="60" cy="60" r="58" fill="none" stroke="currentColor" stroke-width=".75"/>
+                  <circle cx="60" cy="60" r="21" fill="none" stroke="currentColor" stroke-width=".75"/>
+                  <path d="M60 0v39M60 81v39M0 60h39M81 60h39" stroke="currentColor" stroke-width=".75"/>
+                </svg>
+                <span class="empty-graphic-index">00</span>
+              </div>
+
+              <div class="empty-copy">
+                <p class="micro-label">Negatives / 00</p>
+                <h3>Begin with<br>a photograph.</h3>
+                <p class="empty-text">Drop an image into the frame, or choose one from your device. It stays in your browser while you work.</p>
+                <div class="empty-actions">
+                  <button class="button button--primary" id="chooseImageButton" type="button">Choose a photograph</button>
+                  <button class="button button--ghost" id="sampleButton" type="button">Use Study 01</button>
+                </div>
+                <p class="formats">JPG · PNG · WEBP · AVIF &nbsp;/&nbsp; 20 MB max</p>
+                <p class="inline-error" id="uploadError" role="alert" hidden></p>
+              </div>
+
+              <button class="drop-hint" id="dropHint" type="button" aria-label="Choose a photograph">
+                <span>Drop photograph anywhere in this frame</span>
+                <span aria-hidden="true">＋</span>
+              </button>
+            </div>
+
+            <div class="compare" id="compare" hidden style="--compare: 50%">
+              <div class="compare-layer compare-layer--before">
+                <img id="beforeImage" alt="Original photograph">
+                <span class="image-badge image-badge--before">Before</span>
+              </div>
+
+              <div class="compare-layer compare-layer--after" id="afterLayer" aria-hidden="true">
+                <canvas id="afterCanvas"></canvas>
+                <span class="image-badge image-badge--after">After</span>
+              </div>
+
+              <div class="compare-rule" id="compareRule" aria-hidden="true">
+                <span class="compare-handle">
+                  <svg viewBox="0 0 36 36" aria-hidden="true">
+                    <path d="M14 11 8 18l6 7M22 11l6 7-6 7" fill="none" stroke="currentColor" stroke-width="1.25"/>
+                  </svg>
+                </span>
+              </div>
+
+              <input class="compare-range" id="compareRange" type="range" min="0" max="100" value="50" step="1" aria-label="Compare before and after" hidden>
+
+              <div class="processing-overlay" id="processingOverlay" role="status" aria-live="polite" hidden>
+                <div class="processing-core">
+                  <span class="processing-mark" aria-hidden="true">
+                    <i></i><i></i><i></i>
+                  </span>
+                  <p class="processing-title" id="processingTitle">Reading the feeling</p>
+                  <p class="processing-sub" id="processingSub">Preparing the treatment</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="drag-overlay" id="dragOverlay" aria-hidden="true">
+              <span>Release to develop</span>
+            </div>
+          </div>
+
+          <div class="stage-foot">
+            <div class="stage-readout" aria-live="polite">
+              <span class="readout-label">Treatment</span>
+              <span class="readout-value" id="treatmentReadout">None applied</span>
+              <span class="readout-source" id="treatmentSource"></span>
+            </div>
+            <div class="stage-actions">
+              <button class="utility-button" id="resetButton" type="button" disabled>Reset</button>
+              <button class="utility-button" id="anotherButton" type="button" disabled>Try another feeling</button>
+              <button class="utility-button utility-button--download" id="downloadButton" type="button" disabled>
+                Download <span aria-hidden="true">↓</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="console" data-reveal aria-label="Edit controls">
+          <div class="console-head">
+            <span>Interpretation desk</span>
+            <span class="console-code" id="consoleCode">ES-01</span>
+          </div>
+
+          <div class="control-block">
+            <div class="control-label">
+              <label for="feelingInput">01 / The feeling</label>
+              <span>Required</span>
+            </div>
+            <div class="field-wrap">
+              <textarea id="feelingInput" name="feeling" rows="4" maxlength="240" placeholder="The last hour of summer — warm, golden and slightly out of focus." aria-describedby="feelingHelp feelingError"></textarea>
+              <div class="field-foot">
+                <span id="feelingHelp">A mood, a memory, a scene.</span>
+                <span id="charCount">0 / 240</span>
+              </div>
+            </div>
+            <p class="inline-error" id="feelingError" role="alert" hidden></p>
+
+            <div class="prompt-row">
+              <span class="prompt-label">Try</span>
+              <button class="prompt-chip" type="button" data-prompt="late-summer nostalgia">Late-summer nostalgia</button>
+              <button class="prompt-chip" type="button" data-prompt="quiet, dreamlike and a little blue">Quiet &amp; dreamlike</button>
+              <button class="prompt-chip" type="button" data-prompt="a dim hotel bar, teal light and film grain">Teal-lit noir</button>
+            </div>
+            <button class="surprise-button" id="surpriseButton" type="button">
+              <span>Surprise me</span>
+              <span aria-hidden="true">↻</span>
+            </button>
+          </div>
+
+          <div class="control-block control-block--treatments">
+            <div class="control-label">
+              <span id="treatmentGroupLabel">02 / The treatment</span>
+              <span>Auto or choose</span>
+            </div>
+
+            <div class="treatment-options" id="treatmentOptions" role="group" aria-labelledby="treatmentGroupLabel">
+              <button class="treatment-option treatment-option--auto is-selected" type="button" data-treatment="auto" aria-pressed="true">
+                <span class="option-index">00</span>
+                <span class="option-body">
+                  <span class="option-name">Auto</span>
+                  <span class="option-note" id="autoOptionNote">Read the feeling</span>
+                </span>
+                <span class="option-mark" aria-hidden="true"></span>
+              </button>
+            </div>
+
+            <div class="interpretation-note" id="interpretationNote">
+              <span class="note-line" aria-hidden="true"></span>
+              <p>Auto mode uses Jev to interpret the feeling. Choose a treatment manually to edit without a Jev connection.</p>
+            </div>
+          </div>
+
+          <div class="transform-wrap">
+            <button class="transform-button" id="transformButton" type="button">
+              <span class="transform-label">
+                <span id="transformLabel">Transform</span>
+                <span class="transform-sub" id="transformSub">Develop the feeling</span>
+              </span>
+              <span class="transform-arrow" aria-hidden="true">→</span>
+            </button>
+            <div class="transform-error" id="transformError" role="alert" hidden>
+              <p id="transformErrorMessage"></p>
+              <button class="retry-button" id="retryButton" type="button">
+                <span>Retry interpretation</span>
+                <span aria-hidden="true">↻</span>
+              </button>
+            </div>
+            <p class="engine-note">
+              <span class="status-dot" id="engineDot" aria-hidden="true"></span>
+              <span id="engineNote">Checking the interpretation engine</span>
+            </p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="treatments-section" id="treatments" aria-labelledby="treatmentsTitle">
+      <div class="section-heading section-heading--treatments" data-reveal>
+        <div>
+          <p class="micro-label">03 — The treatments</p>
+          <h2 id="treatmentsTitle">Seven ways<br>to <em>remember.</em></h2>
+        </div>
+        <div class="section-deck section-deck--right">
+          <p>Each treatment is a complete grade, not a filter. Light, contrast, colour temperature, tint, fade and grain are mixed together in the browser.</p>
+          <p class="deck-meta"><span>Contact sheet</span><span>Click to select</span></p>
+        </div>
+      </div>
+
+      <div class="treatment-sheet" id="treatmentSheet" data-reveal>
+        <!-- Treatment cells are rendered by app.js so the menu and contact sheet stay in sync. -->
+      </div>
+
+      <div class="sheet-foot" data-reveal>
+        <p>Selecting a treatment overrides Auto. Apply it in the studio above.</p>
+        <p class="credit">Sample study via <a href="https://unsplash.com" target="_blank" rel="noreferrer">Unsplash</a>.</p>
+      </div>
+    </section>
+
+    <section class="ethos-section" id="ethos" aria-labelledby="ethosTitle">
+      <div class="ethos-top" data-reveal>
+        <p class="micro-label">04 — Ethos</p>
+        <span class="ethos-index">ESSENCE / JEV</span>
+      </div>
+
+      <blockquote class="ethos-quote" data-reveal>
+        <p>“A photograph should feel like a <em>memory,</em> not a manipulation.”</p>
+        <cite>— The essence principle</cite>
+      </blockquote>
+
+      <div class="ethos-grid" data-reveal>
+        <article>
+          <span class="ethos-number">01</span>
+          <h3>Language over levers</h3>
+          <p>Emotion is not a slider. We begin with what you want someone to feel, then work backwards into colour and light.</p>
+        </article>
+        <article>
+          <span class="ethos-number">02</span>
+          <h3>Real pixels, real grade</h3>
+          <p>Every treatment is rendered with Canvas at full working resolution. Nothing is a CSS preview or a pretend export.</p>
+        </article>
+        <article>
+          <span class="ethos-number">03</span>
+          <h3>Your image stays yours</h3>
+          <p>Photographs are processed locally in your browser. No photograph is uploaded to the interpretation service.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-top">
+      <a class="brand brand--footer" href="#top" aria-label="ESSENCE, back to top">
+        <svg class="brand-mark" viewBox="0 0 38 38" aria-hidden="true">
+          <circle cx="19" cy="19" r="17.5" fill="none" stroke="currentColor"/>
+          <path d="M19 1.5a17.5 17.5 0 0 0 0 35Z" fill="currentColor"/>
+          <circle cx="19" cy="19" r="5.25" fill="#031716"/>
+        </svg>
+        <span class="brand-name">ESSENCE</span>
+      </a>
+      <p>An emotion-based photo studio.<br>Made quiet, on purpose.</p>
+      <a class="footer-top-link" href="#top">Back to top <span aria-hidden="true">↑</span></a>
+    </div>
+
+    <div class="footer-bottom">
+      <span>© 2026 ESSENCE</span>
+      <span class="footer-engine" id="footerEngine">Local edition</span>
+      <span>Built for Jev</span>
+    </div>
+  </footer>
+
+  <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" hidden>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <span class="toast-icon" aria-hidden="true"></span>
+    <span id="toastMessage"></span>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
