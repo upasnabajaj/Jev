@@ -8,6 +8,7 @@ import {
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MIN_DESCRIPTION_LENGTH = 3;
+const SAMPLE_IMAGE = "assets/mountain-lake.jpg";
 const JEV_MODEL = "typesafe-ai/jev";
 const AUTO_NOTE = "Auto mode uses Jev to interpret the feeling. Choose a treatment manually to edit without a Jev connection.";
 const AUTO_NOTE_LOCAL = "Auto mode needs Jev. Add AI_GATEWAY_API_KEY on the server to enable it, or choose a treatment manually to edit locally.";
@@ -94,6 +95,8 @@ bindEvents();
 updateCharacterCount();
 applySelectionUI();
 checkEngine();
+hydrateHero();
+hydrateTreatmentPreviews();
 setupReveal();
 setupHeader();
 setupResize();
@@ -137,12 +140,17 @@ function renderTreatmentSheet() {
     button.setAttribute("aria-pressed", "false");
     button.innerHTML = `
       <span class="treatment-cell-media">
-        <img src="assets/sample-portrait.jpg" alt="" loading="lazy" width="1600" height="2000">
-        <span class="treatment-cell-tint" aria-hidden="true"></span>
+        <img class="treatment-cell-original" src="${SAMPLE_IMAGE}" alt="" loading="lazy" width="1600" height="1067">
+        <canvas class="treatment-cell-canvas" data-render="${treatment.id}" aria-hidden="true"></canvas>
+        <span class="treatment-cell-index">${treatment.index}</span>
+        <span class="treatment-cell-hint">
+          <span class="hint-idle">Hold to compare</span>
+          <span class="hint-compare">Original</span>
+        </span>
       </span>
       <span class="treatment-cell-meta">
         <span class="treatment-cell-name">${treatment.name}</span>
-        <span class="treatment-cell-index">${treatment.index}</span>
+        <span class="treatment-cell-state" aria-hidden="true"></span>
       </span>
       <span class="treatment-cell-note">${treatment.note}</span>
     `;
@@ -150,6 +158,52 @@ function renderTreatmentSheet() {
   }
 
   els.treatmentSheet.append(fragment);
+}
+
+/* Render the hero frames and contact sheet with the real treatment engine so
+   every preview is an actual Canvas grade, not a tinted overlay. */
+async function hydrateHero() {
+  const frames = [
+    { image: SAMPLE_IMAGE, canvas: "heroAfterCanvas", treatment: "cinematic", max: 1400 },
+    { image: "assets/street-rain.jpg", canvas: "heroStreetCanvas", treatment: "warm", max: 760 },
+    { image: "assets/sunset-field.jpg", canvas: "heroSunsetCanvas", treatment: "dreamy", max: 760 },
+    { image: "assets/architecture.jpg", canvas: "heroArchitectureCanvas", treatment: "moody", max: 760 }
+  ];
+
+  await Promise.all(frames.map(async (frame) => {
+    const canvas = document.getElementById(frame.canvas);
+    const treatment = getTreatment(frame.treatment);
+    if (!canvas || !treatment) return;
+
+    try {
+      const image = await decodeImage(frame.image);
+      const source = createWorkingCanvas(image, frame.max);
+      applyTreatment(source, treatment, canvas);
+      canvas.classList.add("is-ready");
+    } catch {
+      // The untouched photograph remains visible if a preview cannot render.
+    }
+  }));
+}
+
+async function hydrateTreatmentPreviews() {
+  const canvases = Array.from(els.treatmentSheet.querySelectorAll(".treatment-cell-canvas"));
+  if (canvases.length === 0) return;
+
+  try {
+    const image = await decodeImage(SAMPLE_IMAGE);
+    const source = createWorkingCanvas(image, 720);
+
+    for (const canvas of canvases) {
+      const treatment = getTreatment(canvas.dataset.render);
+      if (!treatment) continue;
+      applyTreatment(source, treatment, canvas);
+      canvas.closest(".treatment-cell")?.classList.add("is-rendered");
+      await wait(0);
+    }
+  } catch {
+    // The original photographs stay visible when preview rendering is unavailable.
+  }
 }
 
 function selectTreatment(id, { scroll = false } = {}) {
@@ -173,7 +227,9 @@ function selectTreatment(id, { scroll = false } = {}) {
   if (scroll) {
     const studio = document.getElementById("studio");
     studio.scrollIntoView({ behavior: "smooth", block: "start" });
-    window.setTimeout(() => els.feelingInput.focus({ preventScroll: true }), 550);
+    if (!window.matchMedia("(max-width: 860px)").matches) {
+      window.setTimeout(() => els.feelingInput.focus({ preventScroll: true }), 550);
+    }
   }
 }
 
@@ -303,11 +359,36 @@ function bindEvents() {
     selectTreatment(button.dataset.treatment);
   });
 
+  let sheetHoldStartedAt = 0;
+
   els.treatmentSheet.addEventListener("click", (event) => {
     const button = event.target.closest("[data-treatment]");
     if (!button || state.isProcessing) return;
+    if (sheetHoldStartedAt && performance.now() - sheetHoldStartedAt > 320) {
+      sheetHoldStartedAt = 0;
+      return;
+    }
+    sheetHoldStartedAt = 0;
     selectTreatment(button.dataset.treatment, { scroll: true });
   });
+
+  const clearSheetCompare = () => {
+    els.treatmentSheet.querySelectorAll(".treatment-cell.is-comparing").forEach((cell) => {
+      cell.classList.remove("is-comparing");
+    });
+  };
+
+  els.treatmentSheet.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    const cell = event.target.closest(".treatment-cell");
+    if (!cell) return;
+    sheetHoldStartedAt = performance.now();
+    cell.classList.add("is-comparing");
+  });
+
+  window.addEventListener("pointerup", clearSheetCompare);
+  window.addEventListener("pointercancel", clearSheetCompare);
+  window.addEventListener("blur", clearSheetCompare);
 
   els.feelingInput.addEventListener("input", () => {
     updateCharacterCount();
@@ -517,7 +598,7 @@ function decodeImage(src) {
 
 function loadSample() {
   clearUploadError();
-  loadImage("assets/sample-portrait.jpg", {
+  loadImage(SAMPLE_IMAGE, {
     name: "Study-01.jpg",
     size: 0,
     objectUrl: null,
@@ -559,7 +640,8 @@ function setComparePosition(value, announce = true) {
   els.compare.style.setProperty("--compare", `${next}%`);
   els.compareRange.value = String(next);
   if (announce) {
-    els.compareRange.setAttribute("aria-valuetext", `${Math.round(next)}% of the edited photograph visible`);
+    const editedVisible = Math.round(100 - next);
+    els.compareRange.setAttribute("aria-valuetext", `${editedVisible}% of the edited photograph visible`);
   }
 }
 
@@ -583,6 +665,15 @@ function fitCompare() {
 
   els.compare.style.width = `${Math.max(1, Math.floor(width))}px`;
   els.compare.style.height = `${Math.max(1, Math.floor(height))}px`;
+}
+
+function revealStageIfNeeded() {
+  if (!window.matchMedia("(max-width: 860px)").matches) return;
+
+  const rect = els.workspace.getBoundingClientRect();
+  if (rect.top < 0 || rect.bottom > window.innerHeight) {
+    els.workspace.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
 }
 
 function imageMetaLabel(meta, image) {
@@ -690,6 +781,7 @@ async function transformPhoto() {
     els.anotherButton.disabled = false;
     els.downloadButton.disabled = false;
 
+    revealStageIfNeeded();
     showToast(`${treatment.name} applied. Drag the frame to compare.`);
   } catch (error) {
     console.error("ESSENCE transform failed:", error);
