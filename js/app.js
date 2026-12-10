@@ -814,7 +814,10 @@ async function transformPhoto() {
       interpretation = await requestJevInterpretation(description);
     }
 
-    if (interpretation.source === "jev" && getDecisionConfidence(interpretation) < AUTO_APPLY_CONFIDENCE) {
+    const decisionConfidence = getDecisionConfidence(interpretation);
+    if (interpretation.source === "jev" && (
+      decisionConfidence === null || decisionConfidence < AUTO_APPLY_CONFIDENCE
+    )) {
       const suggestions = rankDecisionSuggestions(interpretation.probabilities);
       if (suggestions.length < 2) {
         throw createTransformError(
@@ -825,7 +828,7 @@ async function transformPhoto() {
       }
       state.interpretation = interpretation;
       state.awaitingSuggestion = true;
-      renderDecisionSuggestions(suggestions, getDecisionConfidence(interpretation));
+      renderDecisionSuggestions(suggestions, decisionConfidence);
       setInterpretationNote(
         "Jev is not yet confident enough to apply a grade. Choose one of its top two suggestions, or correct it manually.",
         "active"
@@ -986,7 +989,7 @@ async function requestJevInterpretation(description) {
 function getDecisionConfidence(interpretation) {
   if (typeof interpretation.confidence === "number") return interpretation.confidence;
   if (typeof interpretation.selectedProbability === "number") return interpretation.selectedProbability;
-  return 0;
+  return null;
 }
 
 function rankDecisionSuggestions(probabilities) {

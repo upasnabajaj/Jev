@@ -2766,7 +2766,16 @@ figure {
   .hero-shot,
   .treatment-cell-original,
   .treatment-cell-canvas,
-  .compare-layer--after {
+  .compare-layer--after,
+  .utility-button,
+  .treatment-option,
+  .decision-suggestion {
     transition: none;
+  }
+
+  .utility-button:hover:not(:disabled),
+  .treatment-option:hover,
+  .decision-suggestion:hover {
+    transform: none;
   }
 }
